@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Upload, Download, Loader, Music, AlertCircle, CheckCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
+import AudioPlayer from './AudioPlayer';
 
 interface RemixResponse {
   success: boolean;
@@ -27,11 +28,21 @@ interface JobResponse {
 const SimpleRemixStudio: React.FC = () => {
   const [prompt, setPrompt] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [jobId, setJobId] = useState<string | null>(null);
   const [remixResult, setRemixResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Cleanup preview URL when component unmounts
+  useEffect(() => {
+    return () => {
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+      }
+    };
+  }, [previewUrl]);
 
   // Validate audio file
   const validateAudioFile = (file: File): { valid: boolean; error?: string } => {
@@ -60,6 +71,10 @@ const SimpleRemixStudio: React.FC = () => {
       }
       setSelectedFile(file);
       setError(null);
+      
+      // Create preview URL for audio player
+      const url = URL.createObjectURL(file);
+      setPreviewUrl(url);
     }
   };
 
@@ -73,7 +88,7 @@ const SimpleRemixStudio: React.FC = () => {
     formData.append('file', selectedFile);
     formData.append('prompt', prompt.trim());
 
-    const response = await fetch('http://localhost:8080/remix', {
+    const response = await fetch('https://besuno-music-api.fly.dev/remix', {
       method: 'POST',
       body: formData,
     });
@@ -182,6 +197,10 @@ const SimpleRemixStudio: React.FC = () => {
   const handleReset = () => {
     setPrompt('');
     setSelectedFile(null);
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+      setPreviewUrl(null);
+    }
     setIsLoading(false);
     setProgress(0);
     setJobId(null);
@@ -260,6 +279,21 @@ const SimpleRemixStudio: React.FC = () => {
               </label>
             </div>
           </div>
+
+          {/* Audio Preview */}
+          {selectedFile && previewUrl && (
+            <div className="mb-6">
+              <label className="block text-white font-semibold mb-3">
+                Audio Preview
+              </label>
+              <AudioPlayer
+                src={previewUrl}
+                title={selectedFile.name}
+                showWaveformVisualizer={true}
+                className="bg-dark-700/50"
+              />
+            </div>
+          )}
 
           {/* Prompt Input */}
           <div className="mb-6">
@@ -362,15 +396,13 @@ const SimpleRemixStudio: React.FC = () => {
             </div>
             
             {/* Audio Player */}
-            <div className="bg-dark-700 rounded-lg p-4 mb-4">
-              <audio
-                controls
-                className="w-full"
+            <div className="mb-4">
+              <AudioPlayer
                 src={remixResult}
-                preload="metadata"
-              >
-                Your browser does not support the audio element.
-              </audio>
+                title="Remix Result"
+                showWaveformVisualizer={true}
+                className="bg-dark-700/50"
+              />
             </div>
 
             {/* Action Buttons */}
