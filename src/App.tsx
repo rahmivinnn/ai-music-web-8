@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Toaster } from 'react-hot-toast';
 import Sidebar from './components/Sidebar';
@@ -8,8 +9,6 @@ import SimpleEDMRemix from './components/SimpleEDMRemix';
 import TrackHistory from './components/TrackHistory';
 import Dashboard from './components/Dashboard';
 import Settings from './components/Settings';
-import Notifications from './components/Notifications';
-import Subscription from './components/Subscription';
 import AuthScreen from './components/AuthScreen';
 import TextToSong from './components/TextToSong';
 import { useStore } from './store/useStore';
@@ -55,6 +54,7 @@ function SubscriptionDemo() {
     </div>
   );
 }
+
 function NotificationsDemo() {
   return (
     <div className="max-w-lg mx-auto p-8 text-white">
@@ -67,14 +67,90 @@ function NotificationsDemo() {
     </div>
   );
 }
-function LibraryPlaceholder() {
-  return <div className="p-8 text-center text-white">Your Library (coming soon)</div>;
-}
 
-function App() {
-  const [activeTab, setActiveTab] = useState('home');
+// Component wrapper untuk menggunakan routing hooks
+function AppContent() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const { sidebarCollapsed, setSidebarCollapsed } = useStore();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+
+  // Get current route for sidebar active state
+  const currentPath = location.pathname;
+  
+  // Convert path to tab name for sidebar
+  const getTabFromPath = (path: string) => {
+    switch (path) {
+      case '/':
+      case '/home':
+        return 'home';
+      case '/remix':
+        return 'remix';
+      case '/edm-remix':
+        return 'edm-remix';
+      case '/text-to-audio':
+        return 'text-to-audio';
+      case '/history':
+        return 'history';
+      case '/library':
+        return 'library';
+      case '/subscription':
+        return 'subscription';
+      case '/notifications':
+        return 'notifications';
+      case '/settings':
+        return 'settings';
+      case '/profile':
+        return 'profile';
+      case '/credits':
+        return 'credits';
+      default:
+        return 'home';
+    }
+  };
+
+  const activeTab = getTabFromPath(currentPath);
+
+  // Handle tab change by navigating to route
+  const handleTabChange = (tab: string) => {
+    switch (tab) {
+      case 'home':
+        navigate('/');
+        break;
+      case 'remix':
+        navigate('/remix');
+        break;
+      case 'edm-remix':
+        navigate('/edm-remix');
+        break;
+      case 'text-to-audio':
+        navigate('/text-to-audio');
+        break;
+      case 'history':
+        navigate('/history');
+        break;
+      case 'library':
+        navigate('/library');
+        break;
+      case 'subscription':
+        navigate('/subscription');
+        break;
+      case 'notifications':
+        navigate('/notifications');
+        break;
+      case 'settings':
+        navigate('/settings');
+        break;
+      case 'profile':
+        navigate('/profile');
+        break;
+      case 'credits':
+        navigate('/credits');
+        break;
+      default:
+        navigate('/');
+    }
+  };
 
   // Handle responsive sidebar
   useEffect(() => {
@@ -94,35 +170,6 @@ function App() {
   if (!isLoggedIn) {
     return <AuthScreen onLogin={() => setIsLoggedIn(true)} />;
   }
-
-  const renderContent = () => {
-    switch (activeTab) {
-      case 'home':
-        return <Dashboard setActiveTab={setActiveTab} />;
-      case 'remix':
-        return <RemixStudio />;
-      case 'edm-remix':
-        return <SimpleEDMRemix />;
-      case 'text-to-audio':
-        return <TextToSong />;
-      case 'history':
-        return <TrackHistory />;
-      case 'library':
-        return <TrackHistory />; // Atau ganti ke <LibraryPlaceholder /> jika ingin beda
-      case 'subscription':
-        return <SubscriptionDemo />;
-      case 'notifications':
-        return <NotificationsDemo />;
-      case 'settings':
-        return <Settings />;
-      case 'profile':
-        return <ProfileDemo />;
-      case 'credits':
-        return <CreditsDemo />;
-      default:
-        return <Dashboard setActiveTab={setActiveTab} />;
-    }
-  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-dark-950 via-dark-900 to-dark-850 flex overflow-hidden">
@@ -150,7 +197,7 @@ function App() {
         }}
       />
       
-      <Sidebar activeTab={activeTab} onTabChange={setActiveTab} />
+      <Sidebar activeTab={activeTab} onTabChange={handleTabChange} />
       
       <div className={`flex-1 flex flex-col transition-all duration-300 ${sidebarCollapsed ? 'ml-0' : 'lg:ml-0'}`}>
         <Header />
@@ -158,19 +205,41 @@ function App() {
         <main className="flex-1 overflow-y-auto custom-scrollbar">
           <AnimatePresence mode="wait">
             <motion.div
-              key={activeTab}
+              key={currentPath}
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -20 }}
               transition={{ duration: 0.3, ease: "easeInOut" }}
               className="min-h-full"
             >
-              {renderContent()}
+              <Routes>
+                <Route path="/" element={<Dashboard setActiveTab={handleTabChange} />} />
+                <Route path="/home" element={<Dashboard setActiveTab={handleTabChange} />} />
+                <Route path="/remix" element={<RemixStudio />} />
+                <Route path="/edm-remix" element={<SimpleEDMRemix />} />
+                <Route path="/text-to-audio" element={<TextToSong />} />
+                <Route path="/history" element={<TrackHistory />} />
+                <Route path="/library" element={<TrackHistory />} />
+                <Route path="/subscription" element={<SubscriptionDemo />} />
+                <Route path="/notifications" element={<NotificationsDemo />} />
+                <Route path="/settings" element={<Settings />} />
+                <Route path="/profile" element={<ProfileDemo />} />
+                <Route path="/credits" element={<CreditsDemo />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
             </motion.div>
           </AnimatePresence>
         </main>
       </div>
     </div>
+  );
+}
+
+function App() {
+  return (
+    <Router>
+      <AppContent />
+    </Router>
   );
 }
 
