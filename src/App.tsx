@@ -5,7 +5,6 @@ import { Toaster } from 'react-hot-toast';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
 import SimpleRemixStudio from './components/SimpleRemixStudio';
-import SimpleEDMRemix from './components/SimpleEDMRemix';
 import TrackHistory from './components/TrackHistory';
 import Dashboard from './components/Dashboard';
 import Settings from './components/Settings';
@@ -86,8 +85,6 @@ function AppContent() {
         return 'home';
       case '/remix':
         return 'remix';
-      case '/edm-remix':
-        return 'edm-remix';
       case '/text-to-audio':
         return 'text-to-audio';
       case '/history':
@@ -119,9 +116,6 @@ function AppContent() {
         break;
       case 'remix':
         navigate('/remix');
-        break;
-      case 'edm-remix':
-        navigate('/edm-remix');
         break;
       case 'text-to-audio':
         navigate('/text-to-audio');
@@ -216,7 +210,6 @@ function AppContent() {
                 <Route path="/" element={<Dashboard setActiveTab={handleTabChange} />} />
                 <Route path="/home" element={<Dashboard setActiveTab={handleTabChange} />} />
                 <Route path="/remix" element={<SimpleRemixStudio />} />
-                <Route path="/edm-remix" element={<SimpleEDMRemix />} />
                 <Route path="/text-to-audio" element={<TextToSong />} />
                 <Route path="/history" element={<TrackHistory />} />
                 <Route path="/library" element={<TrackHistory />} />

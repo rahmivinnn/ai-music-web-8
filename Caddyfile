@@ -1,0 +1,53 @@
+# Caddyfile untuk performa maksimal
+:8080 {
+    # Root directory
+    root * /srv
+    
+    # Enable file server
+    file_server
+    
+    # Enable compression untuk performa
+    encode {
+        gzip 6
+        zstd
+    }
+    
+    # Cache static assets aggressively
+    @static {
+        path *.js *.css *.png *.jpg *.jpeg *.gif *.ico *.svg *.woff *.woff2 *.ttf *.eot *.mp3 *.mp4 *.webm
+    }
+    header @static {
+        Cache-Control "public, max-age=31536000, immutable"
+        X-Content-Type-Options "nosniff"
+    }
+    
+    # Cache HTML files for shorter period
+    @html {
+        path *.html
+    }
+    header @html {
+        Cache-Control "public, max-age=3600"
+        X-Content-Type-Options "nosniff"
+    }
+    
+    # Security headers
+    header {
+        X-Frame-Options "DENY"
+        X-XSS-Protection "1; mode=block"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "accelerometer=(), ambient-light-sensor=(), autoplay=(), battery=(), camera=(), cross-origin-isolated=(), display-capture=(), document-domain=(), encrypted-media=(), execution-while-not-rendered=(), execution-while-out-of-viewport=(), fullscreen=(), geolocation=(), gyroscope=(), keyboard-map=(), magnetometer=(), microphone=(), midi=(), navigation-override=(), payment=(), picture-in-picture=(), publickey-credentials-get=(), screen-wake-lock=(), sync-xhr=(), usb=(), web-share=(), xr-spatial-tracking=()"
+    }
+    
+    # Handle SPA routing - fallback to index.html
+    try_files {path} /index.html
+    
+    # Enable HTTP/2 push untuk performa
+    push
+    
+    # Log untuk monitoring
+    log {
+        output stdout
+        format console
+        level ERROR
+    }
+}
