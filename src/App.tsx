@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Toaster } from 'react-hot-toast';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
-import RemixStudio from './components/RemixStudio';
+import SimpleRemixStudio from './components/SimpleRemixStudio';
 import SimpleEDMRemix from './components/SimpleEDMRemix';
 import TrackHistory from './components/TrackHistory';
 import Dashboard from './components/Dashboard';
@@ -215,7 +215,7 @@ function AppContent() {
               <Routes>
                 <Route path="/" element={<Dashboard setActiveTab={handleTabChange} />} />
                 <Route path="/home" element={<Dashboard setActiveTab={handleTabChange} />} />
-                <Route path="/remix" element={<RemixStudio />} />
+                <Route path="/remix" element={<SimpleRemixStudio />} />
                 <Route path="/edm-remix" element={<SimpleEDMRemix />} />
                 <Route path="/text-to-audio" element={<TextToSong />} />
                 <Route path="/history" element={<TrackHistory />} />
