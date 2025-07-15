@@ -108,7 +108,7 @@ const SimpleRemixStudio: React.FC = () => {
 
   // Get job status
   const getJobStatus = async (jobId: string): Promise<JobResponse> => {
-    const response = await fetch(`http://localhost:8080/musicai/job/${jobId}`);
+    const response = await fetch(`https://besuno-music-api.fly.dev/musicai/job/${jobId}`);
     
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status}`);
@@ -120,7 +120,7 @@ const SimpleRemixStudio: React.FC = () => {
   // Poll job status
   const pollJobStatus = async (jobId: string): Promise<string> => {
     const startTime = Date.now();
-    const maxWaitTime = 5 * 60 * 1000; // 5 minutes
+    const maxWaitTime = 10 * 60 * 1000; // 5 minutes
 
     while (Date.now() - startTime < maxWaitTime) {
       try {
