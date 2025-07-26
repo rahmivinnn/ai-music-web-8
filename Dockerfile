@@ -28,9 +28,6 @@ COPY --from=builder /app/dist /srv
 # Copy Caddyfile
 COPY Caddyfile /etc/caddy/Caddyfile
 
-# Set proper permissions
-RUN chown -R caddy:caddy /srv
-
 # Expose port
 EXPOSE 8080
 
