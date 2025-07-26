@@ -19,32 +19,104 @@ interface StatusResponse {
 }
 
 class MusicGenerationService {
-  private baseUrl = 'https://71bd374f-36fa-4dc0-8895-18180dae19ca-music-api.fly.dev';
+  private baseUrl = 'https://besuno-music-api.fly.dev';
+  private fallbackUrls = [
+    'https://besuno-music-api.fly.dev',
+    'https://music-api-backup.fly.dev'
+  ];
+  private timeout = 30000; // 30 seconds timeout
+
+  private async fetchWithTimeout(url: string, options: RequestInit): Promise<Response> {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), this.timeout);
+    
+    try {
+      const response = await fetch(url, {
+        ...options,
+        signal: controller.signal
+      });
+      clearTimeout(timeoutId);
+      return response;
+    } catch (error) {
+      clearTimeout(timeoutId);
+      throw error;
+    }
+  }
 
   async generateMusic(request: GenerateRequest): Promise<GenerateResponse> {
-    const response = await fetch(`${this.baseUrl}/generate`, {
+    const requestOptions = {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(request)
-    });
+      headers: { 
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify(request),
+      mode: 'cors' as RequestMode
+    };
 
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({}));
-      throw new Error(error?.message || 'Failed to start music generation');
+    // Try primary URL first, then fallbacks
+    for (const baseUrl of this.fallbackUrls) {
+      try {
+        const response = await this.fetchWithTimeout(`${baseUrl}/generate`, requestOptions);
+
+        if (!response.ok) {
+          const error = await response.json().catch(() => ({}));
+          throw new Error(error?.message || `HTTP ${response.status}: Failed to start music generation`);
+        }
+
+        return response.json();
+      } catch (error) {
+        console.warn(`Failed to connect to ${baseUrl}:`, error);
+        
+        // If this is the last URL, throw the error
+        if (baseUrl === this.fallbackUrls[this.fallbackUrls.length - 1]) {
+          if (error instanceof TypeError && error.message.includes('fetch')) {
+            throw new Error('Network error: All music generation services are currently unavailable. Please try again later.');
+          }
+          throw error;
+        }
+        // Continue to next URL
+      }
     }
-
-    return response.json();
+    
+    throw new Error('All music generation services are currently unavailable.');
   }
 
   async getStatus(taskId: string): Promise<StatusResponse> {
-    const response = await fetch(`${this.baseUrl}/status?task_id=${encodeURIComponent(taskId)}`);
-    
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({}));
-      throw new Error(error?.message || 'Failed to get generation status');
-    }
+    const requestOptions = {
+      method: 'GET',
+      headers: {
+        'Accept': 'application/json'
+      },
+      mode: 'cors' as RequestMode
+    };
 
-    return response.json();
+    // Try primary URL first, then fallbacks
+    for (const baseUrl of this.fallbackUrls) {
+      try {
+        const response = await this.fetchWithTimeout(`${baseUrl}/status?task_id=${encodeURIComponent(taskId)}`, requestOptions);
+        
+        if (!response.ok) {
+          const error = await response.json().catch(() => ({}));
+          throw new Error(error?.message || `HTTP ${response.status}: Failed to get generation status`);
+        }
+
+        return response.json();
+      } catch (error) {
+        console.warn(`Failed to connect to ${baseUrl}:`, error);
+        
+        // If this is the last URL, throw the error
+        if (baseUrl === this.fallbackUrls[this.fallbackUrls.length - 1]) {
+          if (error instanceof TypeError && error.message.includes('fetch')) {
+            throw new Error('Network error: All music generation services are currently unavailable. Please try again later.');
+          }
+          throw error;
+        }
+        // Continue to next URL
+      }
+    }
+    
+    throw new Error('All music generation services are currently unavailable.');
   }
 
   async generateMusicWithPolling(
