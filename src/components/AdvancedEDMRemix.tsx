@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { PremiumAudioProcessor } from '../utils/PremiumAudioProcessor';
+import { PremiumAudioProcessor, AudioDropoutDetector } from '../utils/PremiumAudioProcessor';
 import { generateEDMEffect, bufferToWavBlob } from './EDMAudioGenerator';
 
 // Advanced EDM Remix with professional stem separation and mixing
@@ -882,7 +882,7 @@ export default function AdvancedEDMRemix() {
       // Add risers and drops
       if (addRisers) {
         console.log('Adding risers...');
-        const riserInterval = beatInterval * 16; // Every 16 beats
+        const riserInterval = beatInterval * 8; // Every 8 beats for more frequent risers
         const maxRisers = Math.floor(duration / riserInterval);
         for (let i = 0; i < maxRisers; i++) {
           const time = (i * riserInterval) + riserInterval - 2;
@@ -939,7 +939,7 @@ export default function AdvancedEDMRemix() {
       
       if (addDrops) {
         console.log('Adding drops...');
-        const dropInterval = beatInterval * 16; // Every 16 beats
+        const dropInterval = beatInterval * 8; // Every 8 beats for more frequent drops
         const maxDrops = Math.floor(duration / dropInterval);
         for (let i = 0; i < maxDrops; i++) {
           const time = (i + 1) * dropInterval;
@@ -999,7 +999,7 @@ export default function AdvancedEDMRemix() {
       // Additional FX
       if (addFX) {
         console.log('Adding FX...');
-        const fxInterval = beatInterval * 8; // Every 8 beats
+        const fxInterval = beatInterval * 4; // Every 4 beats for more frequent FX
         const fxTypes = ['premium-sweep', 'premium-punch'];
         const maxFX = Math.floor(duration / fxInterval);
         
@@ -1082,7 +1082,7 @@ export default function AdvancedEDMRemix() {
       setProgress(95);
       await new Promise(resolve => setTimeout(resolve, 200));
       
-      const [renderedBuffer, instrumentalBuffer, vocalBuffer] = await Promise.all([
+      let [renderedBuffer, instrumentalBuffer, vocalBuffer] = await Promise.all([
         ctx.startRendering().catch(err => {
           console.error('Main mix rendering error:', err);
           return new AudioBuffer({numberOfChannels: 2, length: 44100, sampleRate: 44100});
@@ -1096,6 +1096,60 @@ export default function AdvancedEDMRemix() {
           return new AudioBuffer({numberOfChannels: 2, length: 44100, sampleRate: 44100});
         })
       ]);
+      
+      // Apply dropout detection and fixing to all three outputs
+      const dropoutDetector = new AudioDropoutDetector(ctx);
+      const vocalDropoutDetector = new AudioDropoutDetector(vocalOnlyCtx);
+      const instrumentalDropoutDetector = new AudioDropoutDetector(instrumentalOnlyCtx);
+      
+      const [mainDropoutResult, instrumentalDropoutResult, vocalDropoutResult] = await Promise.all([
+        dropoutDetector.fixAudioDropouts(
+          renderedBuffer,
+          'edm',
+          targetBPM,
+          {
+            autoDetect: true,
+            minDropoutDuration: 0.05,
+            maxDropoutDuration: 5.0,
+            crossfadeDuration: 0.1
+          }
+        ),
+        instrumentalDropoutDetector.fixAudioDropouts(
+          instrumentalBuffer,
+          'edm',
+          targetBPM,
+          {
+            autoDetect: true,
+            minDropoutDuration: 0.05,
+            maxDropoutDuration: 5.0,
+            crossfadeDuration: 0.1
+          }
+        ),
+        vocalDropoutDetector.fixAudioDropouts(
+          vocalBuffer,
+          'vocal',
+          targetBPM,
+          {
+            autoDetect: true,
+            minDropoutDuration: 0.05,
+            maxDropoutDuration: 5.0,
+            crossfadeDuration: 0.1
+          }
+        )
+      ]);
+      
+      renderedBuffer = mainDropoutResult.fixedBuffer;
+      instrumentalBuffer = instrumentalDropoutResult.fixedBuffer;
+      vocalBuffer = vocalDropoutResult.fixedBuffer;
+      
+      // Log fixes for debugging
+      const totalFixes = mainDropoutResult.fixes.length + instrumentalDropoutResult.fixes.length + vocalDropoutResult.fixes.length;
+      if (totalFixes > 0) {
+        console.log(`Advanced EDM Fixed ${totalFixes} total audio issues across all outputs`);
+        console.log(`Main mix fixes: ${mainDropoutResult.fixes.length}`);
+        console.log(`Instrumental fixes: ${instrumentalDropoutResult.fixes.length}`);
+        console.log(`Vocal fixes: ${vocalDropoutResult.fixes.length}`);
+      }
       
       console.log('Creating WAV blobs...');
       const wavBlob = bufferToWavBlob(renderedBuffer);

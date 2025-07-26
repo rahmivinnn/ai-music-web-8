@@ -104,5 +104,6 @@
   node_bundler = "esbuild"
 
 # Edge functions (if needed)
-[edge_functions]
-  directory = "netlify/edge-functions"
+# [[edge_functions]]
+#   path = "/api/*"
+#   function = "api"

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { generateEDMEffect, bufferToWavBlob } from './EDMAudioGenerator';
+import { PremiumAudioProcessor, AudioDropoutDetector } from '../utils/PremiumAudioProcessor';
 
 // Simple EDM effects configuration
 const EDM_EFFECTS = [
@@ -82,9 +83,9 @@ export default function SimpleEDMRemix() {
       // EDM effects mixer
       const edmMixer = ctx.createGain();
       // In handleCreateRemix, use feel to influence effect selection/intensity
-      // Place effects every 4th beat for musicality
+      // Place effects every 2nd beat for more frequent EDM presence
       const beatInterval = 60 / bpm; // seconds per beat
-      const beatsPerBar = 4;
+      const beatsPerBar = 2; // Reduced from 4 to 2 for more frequent effects
       const effectInterval = beatInterval * beatsPerBar;
       // Adjust effectIntensity and edmVolume based on feel
       let feelIntensity = effectIntensity;
@@ -118,8 +119,9 @@ export default function SimpleEDMRemix() {
       ).filter(Boolean);
 
       for (let time = 0; time < audioBuffer.duration; time += effectInterval) {
-        // Skip if too close to previous effect
-        if (time - lastEffectTime < 0.5) continue;
+        // Allow overlapping effects for continuous EDM feel
+        // Only skip if effects would start at exactly the same time
+        if (Math.abs(time - lastEffectTime) < 0.1) continue;
         
         // Randomly select an effect
         const effect = selectedEffectTypes[Math.floor(Math.random() * selectedEffectTypes.length)];
@@ -190,7 +192,30 @@ export default function SimpleEDMRemix() {
       source.start(0);
 
       // Render the mix
-      const renderedBuffer = await ctx.startRendering();
+      let renderedBuffer = await ctx.startRendering();
+      
+      // Apply dropout detection and fixing
+      const dropoutDetector = new AudioDropoutDetector(ctx);
+      const dropoutResult = await dropoutDetector.fixAudioDropouts(
+        renderedBuffer,
+        'edm',
+        bpm,
+        {
+          autoDetect: true,
+          minDropoutDuration: 0.05,
+          maxDropoutDuration: 5.0,
+          crossfadeDuration: 0.1
+        }
+      );
+      
+      renderedBuffer = dropoutResult.fixedBuffer;
+      
+      // Log fixes for debugging
+      if (dropoutResult.fixes.length > 0) {
+        console.log(`Simple EDM Fixed ${dropoutResult.fixes.length} audio issues:`, dropoutResult.fixes);
+        console.log(`Simple EDM Quality improvement: ${(dropoutResult.qualityImprovement * 100).toFixed(1)}%`);
+      }
+      
       const wavBlob = bufferToWavBlob(renderedBuffer);
       setRemixUrl(URL.createObjectURL(wavBlob));
       
@@ -384,4 +409,4 @@ export default function SimpleEDMRemix() {
       </div>
     </div>
   );
-} 
+}

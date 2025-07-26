@@ -442,4 +442,496 @@ export const bufferToWavBlob = (buffer: AudioBuffer): Blob => {
   }
   
   return new Blob([bufferArray], { type: 'audio/wav' });
-}; 
+};
+
+// Advanced Audio Dropout Detection and Regeneration System
+export class AudioDropoutDetector {
+  private audioContext: AudioContext | OfflineAudioContext;
+  private processor: PremiumAudioProcessor;
+  
+  constructor(audioContext: AudioContext | OfflineAudioContext) {
+    this.audioContext = audioContext;
+    this.processor = new PremiumAudioProcessor(audioContext);
+  }
+
+  // Analyze waveform for dropouts, silence, and quality issues
+  analyzeWaveform(buffer: AudioBuffer): {
+    dropouts: Array<{start: number, end: number, severity: number}>;
+    silentSegments: Array<{start: number, end: number}>;
+    qualityIssues: Array<{start: number, end: number, type: string}>;
+    overallQuality: number;
+  } {
+    const channelData = buffer.getChannelData(0);
+    const sampleRate = buffer.sampleRate;
+    const windowSize = Math.floor(sampleRate * 0.1); // 100ms windows
+    const silenceThreshold = 0.001; // -60dB
+    const dropoutThreshold = 0.01; // -40dB
+    
+    const dropouts: Array<{start: number, end: number, severity: number}> = [];
+    const silentSegments: Array<{start: number, end: number}> = [];
+    const qualityIssues: Array<{start: number, end: number, type: string}> = [];
+    
+    let currentSilentStart = -1;
+    let currentDropoutStart = -1;
+    let totalEnergy = 0;
+    let qualityScore = 1.0;
+    
+    for (let i = 0; i < channelData.length; i += windowSize) {
+      const windowEnd = Math.min(i + windowSize, channelData.length);
+      let windowEnergy = 0;
+      let windowPeak = 0;
+      let windowRMS = 0;
+      
+      // Calculate window statistics
+      for (let j = i; j < windowEnd; j++) {
+        const sample = Math.abs(channelData[j]);
+        windowEnergy += sample * sample;
+        windowPeak = Math.max(windowPeak, sample);
+      }
+      
+      windowRMS = Math.sqrt(windowEnergy / (windowEnd - i));
+      totalEnergy += windowEnergy;
+      
+      const timeStart = i / sampleRate;
+      const timeEnd = windowEnd / sampleRate;
+      
+      // Detect silence
+      if (windowRMS < silenceThreshold) {
+        if (currentSilentStart === -1) {
+          currentSilentStart = timeStart;
+        }
+      } else {
+        if (currentSilentStart !== -1) {
+          silentSegments.push({
+            start: currentSilentStart,
+            end: timeStart
+          });
+          currentSilentStart = -1;
+        }
+      }
+      
+      // Detect dropouts (sudden energy drops)
+      if (windowRMS < dropoutThreshold && windowRMS > silenceThreshold) {
+        if (currentDropoutStart === -1) {
+          currentDropoutStart = timeStart;
+        }
+      } else {
+        if (currentDropoutStart !== -1) {
+          const severity = 1 - (windowRMS / dropoutThreshold);
+          dropouts.push({
+            start: currentDropoutStart,
+            end: timeStart,
+            severity: Math.max(0, Math.min(1, severity))
+          });
+          currentDropoutStart = -1;
+        }
+      }
+      
+      // Detect quality issues
+      if (windowPeak > 0.95) {
+        qualityIssues.push({
+          start: timeStart,
+          end: timeEnd,
+          type: 'clipping'
+        });
+        qualityScore *= 0.9;
+      }
+      
+      if (windowRMS > 0 && windowPeak / windowRMS < 1.5) {
+        qualityIssues.push({
+          start: timeStart,
+          end: timeEnd,
+          type: 'compression_artifacts'
+        });
+        qualityScore *= 0.95;
+      }
+    }
+    
+    // Close any open segments
+    if (currentSilentStart !== -1) {
+      silentSegments.push({
+        start: currentSilentStart,
+        end: buffer.duration
+      });
+    }
+    
+    if (currentDropoutStart !== -1) {
+      dropouts.push({
+        start: currentDropoutStart,
+        end: buffer.duration,
+        severity: 0.5
+      });
+    }
+    
+    const overallQuality = Math.max(0, Math.min(1, qualityScore * (totalEnergy / channelData.length)));
+    
+    return {
+      dropouts,
+      silentSegments,
+      qualityIssues,
+      overallQuality
+    };
+  }
+
+  // Generate replacement audio for dropouts using AI-style synthesis
+  async generateReplacementAudio(
+    originalBuffer: AudioBuffer,
+    startTime: number,
+    endTime: number,
+    genre: string = 'edm',
+    bpm: number = 128
+  ): Promise<AudioBuffer> {
+    const duration = endTime - startTime;
+    const sampleRate = originalBuffer.sampleRate;
+    const channels = originalBuffer.numberOfChannels;
+    
+    // Create replacement buffer
+    const replacementBuffer = this.audioContext.createBuffer(
+      channels,
+      Math.floor(duration * sampleRate),
+      sampleRate
+    );
+    
+    // Analyze surrounding audio for context
+    const contextBefore = this.analyzeAudioContext(originalBuffer, Math.max(0, startTime - 2), startTime);
+    const contextAfter = this.analyzeAudioContext(originalBuffer, endTime, Math.min(originalBuffer.duration, endTime + 2));
+    
+    // Generate contextually appropriate audio
+    for (let channel = 0; channel < channels; channel++) {
+      const channelData = replacementBuffer.getChannelData(channel);
+      
+      for (let i = 0; i < channelData.length; i++) {
+        const t = i / sampleRate;
+        const progress = t / duration;
+        
+        // Base synthesis based on genre and context
+        let sample = this.generateContextualSample(t, progress, genre, bpm, contextBefore, contextAfter);
+        
+        // Apply crossfade envelope
+        const fadeInLength = Math.min(0.1, duration * 0.2);
+        const fadeOutLength = Math.min(0.1, duration * 0.2);
+        
+        if (t < fadeInLength) {
+          sample *= (t / fadeInLength);
+        } else if (t > duration - fadeOutLength) {
+          sample *= ((duration - t) / fadeOutLength);
+        }
+        
+        channelData[i] = sample;
+      }
+    }
+    
+    return replacementBuffer;
+  }
+
+  // Analyze audio context around dropout for intelligent regeneration
+  private analyzeAudioContext(
+    buffer: AudioBuffer,
+    startTime: number,
+    endTime: number
+  ): {
+    averageEnergy: number;
+    dominantFrequency: number;
+    spectralCentroid: number;
+    rhythmPattern: number[];
+  } {
+    const startSample = Math.floor(startTime * buffer.sampleRate);
+    const endSample = Math.floor(endTime * buffer.sampleRate);
+    const channelData = buffer.getChannelData(0);
+    
+    let totalEnergy = 0;
+    let weightedFreqSum = 0;
+    let totalMagnitude = 0;
+    
+    // Simple spectral analysis
+    const windowSize = 1024;
+    const hopSize = 512;
+    const rhythmPattern: number[] = [];
+    
+    for (let i = startSample; i < endSample - windowSize; i += hopSize) {
+      let windowEnergy = 0;
+      
+      // Calculate energy in this window
+      for (let j = 0; j < windowSize; j++) {
+        if (i + j < channelData.length) {
+          const sample = channelData[i + j];
+          windowEnergy += sample * sample;
+        }
+      }
+      
+      totalEnergy += windowEnergy;
+      rhythmPattern.push(Math.sqrt(windowEnergy));
+      
+      // Simple frequency analysis (peak detection)
+      let maxMagnitude = 0;
+      let dominantBin = 0;
+      
+      for (let k = 1; k < windowSize / 2; k++) {
+        const freq = k * buffer.sampleRate / windowSize;
+        let magnitude = 0;
+        
+        // Simple DFT for dominant frequency
+        for (let j = 0; j < windowSize; j++) {
+          if (i + j < channelData.length) {
+            const sample = channelData[i + j];
+            magnitude += Math.abs(sample * Math.cos(2 * Math.PI * k * j / windowSize));
+          }
+        }
+        
+        if (magnitude > maxMagnitude) {
+          maxMagnitude = magnitude;
+          dominantBin = k;
+        }
+        
+        weightedFreqSum += freq * magnitude;
+        totalMagnitude += magnitude;
+      }
+    }
+    
+    const averageEnergy = totalEnergy / ((endSample - startSample) / hopSize);
+    const dominantFrequency = (dominantBin * buffer.sampleRate) / windowSize;
+    const spectralCentroid = totalMagnitude > 0 ? weightedFreqSum / totalMagnitude : 1000;
+    
+    return {
+      averageEnergy,
+      dominantFrequency,
+      spectralCentroid,
+      rhythmPattern
+    };
+  }
+
+  // Generate contextually appropriate sample
+  private generateContextualSample(
+    t: number,
+    progress: number,
+    genre: string,
+    bpm: number,
+    contextBefore: any,
+    contextAfter: any
+  ): number {
+    const beatInterval = 60 / bpm;
+    const beatPhase = (t % beatInterval) / beatInterval;
+    
+    // Interpolate energy between before and after context
+    const targetEnergy = contextBefore.averageEnergy * (1 - progress) + contextAfter.averageEnergy * progress;
+    const targetFreq = contextBefore.dominantFrequency * (1 - progress) + contextAfter.dominantFrequency * progress;
+    
+    let sample = 0;
+    
+    switch (genre.toLowerCase()) {
+      case 'edm':
+      case 'electronic':
+        // Generate EDM-style content
+        sample += Math.sin(2 * Math.PI * targetFreq * t) * Math.sqrt(targetEnergy) * 0.3;
+        sample += Math.sin(2 * Math.PI * (targetFreq * 2) * t) * Math.sqrt(targetEnergy) * 0.1;
+        
+        // Add rhythmic elements
+        if (beatPhase < 0.1) {
+          sample += Math.sin(2 * Math.PI * 60 * t) * Math.exp(-beatPhase * 20) * 0.4;
+        }
+        
+        // Add some filtered noise
+        sample += (Math.random() * 2 - 1) * Math.sqrt(targetEnergy) * 0.05;
+        break;
+        
+      case 'vocal':
+      case 'vocals':
+        // Generate vocal-like content
+        const formant1 = 800;
+        const formant2 = 1200;
+        const formant3 = 2600;
+        
+        sample += Math.sin(2 * Math.PI * targetFreq * t) * Math.sqrt(targetEnergy) * 0.4;
+        sample += Math.sin(2 * Math.PI * formant1 * t) * Math.sqrt(targetEnergy) * 0.2;
+        sample += Math.sin(2 * Math.PI * formant2 * t) * Math.sqrt(targetEnergy) * 0.15;
+        sample += Math.sin(2 * Math.PI * formant3 * t) * Math.sqrt(targetEnergy) * 0.1;
+        
+        // Add vibrato
+        const vibrato = Math.sin(2 * Math.PI * 5 * t) * 0.02;
+        sample *= (1 + vibrato);
+        break;
+        
+      default:
+        // Generate generic harmonic content
+        sample += Math.sin(2 * Math.PI * targetFreq * t) * Math.sqrt(targetEnergy) * 0.5;
+        sample += Math.sin(2 * Math.PI * (targetFreq * 1.5) * t) * Math.sqrt(targetEnergy) * 0.2;
+        sample += Math.sin(2 * Math.PI * (targetFreq * 2) * t) * Math.sqrt(targetEnergy) * 0.1;
+    }
+    
+    // Apply gentle filtering to match spectral characteristics
+    const filterFreq = contextBefore.spectralCentroid * (1 - progress) + contextAfter.spectralCentroid * progress;
+    const filterRatio = Math.min(1, filterFreq / 2000);
+    sample *= filterRatio;
+    
+    return Math.max(-1, Math.min(1, sample));
+  }
+
+  // Seamlessly blend replacement audio with original
+  async seamlessBlend(
+    originalBuffer: AudioBuffer,
+    replacementBuffer: AudioBuffer,
+    startTime: number,
+    endTime: number,
+    crossfadeDuration: number = 0.1
+  ): Promise<AudioBuffer> {
+    const sampleRate = originalBuffer.sampleRate;
+    const channels = originalBuffer.numberOfChannels;
+    
+    // Create output buffer
+    const outputBuffer = this.audioContext.createBuffer(
+      channels,
+      originalBuffer.length,
+      sampleRate
+    );
+    
+    const startSample = Math.floor(startTime * sampleRate);
+    const endSample = Math.floor(endTime * sampleRate);
+    const crossfadeSamples = Math.floor(crossfadeDuration * sampleRate);
+    
+    for (let channel = 0; channel < channels; channel++) {
+      const originalData = originalBuffer.getChannelData(channel);
+      const replacementData = replacementBuffer.getChannelData(channel);
+      const outputData = outputBuffer.getChannelData(channel);
+      
+      // Copy original audio before replacement
+      for (let i = 0; i < startSample; i++) {
+        outputData[i] = originalData[i];
+      }
+      
+      // Crossfade in
+      for (let i = 0; i < crossfadeSamples && startSample + i < originalData.length; i++) {
+        const fadeRatio = i / crossfadeSamples;
+        const originalSample = originalData[startSample + i];
+        const replacementSample = replacementData[i] || 0;
+        outputData[startSample + i] = originalSample * (1 - fadeRatio) + replacementSample * fadeRatio;
+      }
+      
+      // Pure replacement audio
+      for (let i = crossfadeSamples; i < replacementData.length - crossfadeSamples; i++) {
+        if (startSample + i < outputData.length) {
+          outputData[startSample + i] = replacementData[i];
+        }
+      }
+      
+      // Crossfade out
+      for (let i = 0; i < crossfadeSamples && endSample - crossfadeSamples + i < originalData.length; i++) {
+        const fadeRatio = i / crossfadeSamples;
+        const replacementSample = replacementData[replacementData.length - crossfadeSamples + i] || 0;
+        const originalSample = originalData[endSample - crossfadeSamples + i];
+        outputData[endSample - crossfadeSamples + i] = replacementSample * (1 - fadeRatio) + originalSample * fadeRatio;
+      }
+      
+      // Copy original audio after replacement
+      for (let i = endSample; i < originalData.length; i++) {
+        outputData[i] = originalData[i];
+      }
+    }
+    
+    return outputBuffer;
+  }
+
+  // Main function to fix audio dropouts automatically
+  async fixAudioDropouts(
+    buffer: AudioBuffer,
+    genre: string = 'edm',
+    bpm: number = 128,
+    options: {
+      autoDetect?: boolean;
+      minDropoutDuration?: number;
+      maxDropoutDuration?: number;
+      crossfadeDuration?: number;
+      qualityThreshold?: number;
+    } = {}
+  ): Promise<{
+    fixedBuffer: AudioBuffer;
+    fixes: Array<{start: number, end: number, type: string}>;
+    qualityImprovement: number;
+  }> {
+    const {
+      autoDetect = true,
+      minDropoutDuration = 0.05, // 50ms
+      maxDropoutDuration = 5.0,   // 5 seconds
+      crossfadeDuration = 0.1,    // 100ms
+      qualityThreshold = 0.3
+    } = options;
+    
+    let currentBuffer = buffer;
+    const fixes: Array<{start: number, end: number, type: string}> = [];
+    
+    if (autoDetect) {
+      const analysis = this.analyzeWaveform(currentBuffer);
+      const originalQuality = analysis.overallQuality;
+      
+      // Fix dropouts
+      for (const dropout of analysis.dropouts) {
+        const duration = dropout.end - dropout.start;
+        if (duration >= minDropoutDuration && duration <= maxDropoutDuration) {
+          const replacementBuffer = await this.generateReplacementAudio(
+            currentBuffer,
+            dropout.start,
+            dropout.end,
+            genre,
+            bpm
+          );
+          
+          currentBuffer = await this.seamlessBlend(
+            currentBuffer,
+            replacementBuffer,
+            dropout.start,
+            dropout.end,
+            crossfadeDuration
+          );
+          
+          fixes.push({
+            start: dropout.start,
+            end: dropout.end,
+            type: 'dropout_fix'
+          });
+        }
+      }
+      
+      // Fix silent segments
+      for (const silence of analysis.silentSegments) {
+        const duration = silence.end - silence.start;
+        if (duration >= minDropoutDuration && duration <= maxDropoutDuration) {
+          const replacementBuffer = await this.generateReplacementAudio(
+            currentBuffer,
+            silence.start,
+            silence.end,
+            genre,
+            bpm
+          );
+          
+          currentBuffer = await this.seamlessBlend(
+            currentBuffer,
+            replacementBuffer,
+            silence.start,
+            silence.end,
+            crossfadeDuration
+          );
+          
+          fixes.push({
+            start: silence.start,
+            end: silence.end,
+            type: 'silence_fix'
+          });
+        }
+      }
+      
+      const finalAnalysis = this.analyzeWaveform(currentBuffer);
+      const qualityImprovement = finalAnalysis.overallQuality - originalQuality;
+      
+      return {
+        fixedBuffer: currentBuffer,
+        fixes,
+        qualityImprovement
+      };
+    }
+    
+    return {
+      fixedBuffer: currentBuffer,
+      fixes,
+      qualityImprovement: 0
+    };
+  }
+}

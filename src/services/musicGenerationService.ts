@@ -19,7 +19,7 @@ interface StatusResponse {
 }
 
 class MusicGenerationService {
-  private baseUrl = 'https://besuno-music-api.fly.dev';
+  private baseUrl = 'https://71bd374f-36fa-4dc0-8895-18180dae19ca-music-api.fly.dev';
 
   async generateMusic(request: GenerateRequest): Promise<GenerateResponse> {
     const response = await fetch(`${this.baseUrl}/generate`, {

@@ -1,6 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import MusicBeatDetector from 'music-beat-detector';
 import { generateEDMEffect, bufferToWavBlob, EDMAudioGenerator } from './EDMAudioGenerator';
+import { PremiumAudioProcessor, AudioDropoutDetector } from '../utils/PremiumAudioProcessor';
 
 // EDM effect files - short 1-2 second effects
 const EDM_EFFECTS = [
@@ -102,8 +103,9 @@ export default function RemixStudioEDMAuto() {
       ).filter(Boolean);
 
       for (let time = 0; time < audioBuffer.duration; time += effectInterval) {
-        // Skip if too close to previous effect
-        if (time - lastEffectTime < 0.5) continue;
+        // Allow overlapping effects for continuous EDM feel
+        // Only skip if effects would start at exactly the same time
+        if (Math.abs(time - lastEffectTime) < 0.1) continue;
         
         // Randomly select an effect
         const effect = selectedEffectTypes[Math.floor(Math.random() * selectedEffectTypes.length)];
@@ -175,7 +177,30 @@ export default function RemixStudioEDMAuto() {
       source.start(0);
 
       // Render the mix
-      const renderedBuffer = await ctx.startRendering();
+      let renderedBuffer = await ctx.startRendering();
+      
+      // Apply dropout detection and fixing
+      const dropoutDetector = new AudioDropoutDetector(ctx);
+      const dropoutResult = await dropoutDetector.fixAudioDropouts(
+        renderedBuffer,
+        'edm',
+        120, // Default BPM
+        {
+          autoDetect: true,
+          minDropoutDuration: 0.05,
+          maxDropoutDuration: 5.0,
+          crossfadeDuration: 0.1
+        }
+      );
+      
+      renderedBuffer = dropoutResult.fixedBuffer;
+      
+      // Log fixes for debugging
+      if (dropoutResult.fixes.length > 0) {
+        console.log(`EDM Auto Fixed ${dropoutResult.fixes.length} audio issues:`, dropoutResult.fixes);
+        console.log(`EDM Auto Quality improvement: ${(dropoutResult.qualityImprovement * 100).toFixed(1)}%`);
+      }
+      
       const wavBlob = bufferToWavBlob(renderedBuffer);
       setRemixUrl(URL.createObjectURL(wavBlob));
       
@@ -349,4 +374,4 @@ export default function RemixStudioEDMAuto() {
       </div>
     </div>
   );
-} 
+}

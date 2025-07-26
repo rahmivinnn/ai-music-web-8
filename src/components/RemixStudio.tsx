@@ -9,7 +9,7 @@ import { useStore } from '../store/useStore';
 import { aiService } from '../services/aiService';
 import toast from 'react-hot-toast';
 import { useEffect } from 'react';
-import { PremiumAudioProcessor } from '../utils/PremiumAudioProcessor';
+import { PremiumAudioProcessor, AudioDropoutDetector } from '../utils/PremiumAudioProcessor';
 import { useRef } from 'react';
 import MusicBeatDetector from 'music-beat-detector';
 
@@ -281,7 +281,7 @@ const RemixStudio: React.FC = () => {
       
       setProgress(60);
       
-      const duration = Math.min(userBuffer.duration, 180);
+      const duration = userBuffer.duration; // Use full duration of the track
       
       // Create main audio source with premium processing
       const userSource = audioCtx.createBufferSource();
@@ -310,16 +310,18 @@ const RemixStudio: React.FC = () => {
       // Layer real EDM effects with proper timing
       const beatInterval = 60 / userBpm;
       let lastEffectTime = -999;
-      // Set effectInterval to every 4 beats
-      const effectInterval = beatInterval * 4;
+      // Set effectInterval to every 2 beats for more frequent effects
+      const effectInterval = beatInterval * 2;
       for (let time = 0; time < duration; time += effectInterval) {
-        if (time - lastEffectTime < 0.5) continue;
+        // Allow overlapping effects for continuous EDM feel
+        // Only skip if effects would start at exactly the same time
+        if (Math.abs(time - lastEffectTime) < 0.1) continue;
         const effectBuffer = effectBuffers[Math.floor(Math.random() * effectBuffers.length)];
         const effectSource = audioCtx.createBufferSource();
         effectSource.buffer = effectBuffer;
-        // Lower volume for subtlety
+        // Increase volume for better EDM presence
         const effectGain = audioCtx.createGain();
-        effectGain.gain.value = 0.04;
+        effectGain.gain.value = 0.15; // Increased from 0.04 to 0.15
         // Gentle low-pass filter
         const lowpass = audioCtx.createBiquadFilter();
         lowpass.type = 'lowpass';
@@ -350,7 +352,31 @@ const RemixStudio: React.FC = () => {
       userSource.start(0);
       
       // Render with premium quality
-      const mixedBuffer = await audioCtx.startRendering();
+      let mixedBuffer = await audioCtx.startRendering();
+      
+      // Apply dropout detection and fixing
+      const dropoutDetector = new AudioDropoutDetector(audioCtx);
+      const dropoutResult = await dropoutDetector.fixAudioDropouts(
+        mixedBuffer,
+        genre.toLowerCase(),
+        userBpm,
+        {
+          autoDetect: true,
+          minDropoutDuration: 0.05,
+          maxDropoutDuration: 5.0,
+          crossfadeDuration: 0.1
+        }
+      );
+      
+      mixedBuffer = dropoutResult.fixedBuffer;
+      
+      // Log fixes for debugging
+      if (dropoutResult.fixes.length > 0) {
+        console.log(`Fixed ${dropoutResult.fixes.length} audio issues:`, dropoutResult.fixes);
+        console.log(`Quality improvement: ${(dropoutResult.qualityImprovement * 100).toFixed(1)}%`);
+        toast.success(`🔧 Fixed ${dropoutResult.fixes.length} audio dropouts for continuous playback!`);
+      }
+      
       const wavBlob = bufferToWavBlob(mixedBuffer);
       const outputUrl = URL.createObjectURL(wavBlob);
       
@@ -580,18 +606,20 @@ const RemixStudio: React.FC = () => {
         }
       }
       // Layer effects at musical intervals
-      const duration = Math.min(userBuffer.duration, edmBuffer ? edmBuffer.duration : 180, 180);
+      const duration = userBuffer.duration; // Use full duration of the track
       const beatInterval = 60 / selectedBPM;
       let lastEffectTime = -999;
-      const effectInterval = beatInterval * 4;
+      const effectInterval = beatInterval * 2; // More frequent effects
       for (let time = 0; time < duration; time += effectInterval) {
-        if (time - lastEffectTime < 0.5) continue;
+        // Allow overlapping effects for continuous EDM feel
+        // Only skip if effects would start at exactly the same time
+        if (Math.abs(time - lastEffectTime) < 0.1) continue;
         const effectBuffer = effectBuffers[Math.floor(Math.random() * effectBuffers.length)];
         if (!effectBuffer) continue;
         const effectSource = audioCtx.createBufferSource();
         effectSource.buffer = effectBuffer;
         const effectGain = audioCtx.createGain();
-        effectGain.gain.value = 0.25; // Lebih jelas
+        effectGain.gain.value = 0.35; // Increased for better EDM presence
         effectSource.connect(effectGain);
         effectGain.connect(audioCtx.destination);
         effectSource.start(time);
@@ -601,7 +629,31 @@ const RemixStudio: React.FC = () => {
       if (edmSource) edmSource.start(0);
       userSource.start(0);
       // 7. Render
-      const mixedBuffer = await audioCtx.startRendering();
+      let mixedBuffer = await audioCtx.startRendering();
+      
+      // Apply dropout detection and fixing for AIVA remix
+      const dropoutDetector = new AudioDropoutDetector(audioCtx);
+      const dropoutResult = await dropoutDetector.fixAudioDropouts(
+        mixedBuffer,
+        'edm',
+        selectedBPM,
+        {
+          autoDetect: true,
+          minDropoutDuration: 0.05,
+          maxDropoutDuration: 5.0,
+          crossfadeDuration: 0.1
+        }
+      );
+      
+      mixedBuffer = dropoutResult.fixedBuffer;
+      
+      // Log fixes for debugging
+      if (dropoutResult.fixes.length > 0) {
+        console.log(`AIVA Fixed ${dropoutResult.fixes.length} audio issues:`, dropoutResult.fixes);
+        console.log(`AIVA Quality improvement: ${(dropoutResult.qualityImprovement * 100).toFixed(1)}%`);
+        toast.success(`🤖 AIVA fixed ${dropoutResult.fixes.length} audio dropouts for seamless EDM!`);
+      }
+      
       const wavBlob = bufferToWavBlob(mixedBuffer);
       const outputUrl = URL.createObjectURL(wavBlob);
       setGeneratedTrack({
