@@ -1,0 +1,86 @@
+services:
+  - type: web
+    name: ai-music-web
+    env: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    region: singapore
+    branch: main
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 8080
+    scaling:
+      minInstances: 1
+      maxInstances: 3
+      targetMemoryPercent: 70
+      targetCPUPercent: 70
+    disk:
+      name: ai-music-data
+      mountPath: /data
+      sizeGB: 1
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: X-XSS-Protection
+        value: "1; mode=block"
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: "*.js"
+        name: Cache-Control
+        value: "public, max-age=31536000, immutable"
+      - path: "*.css"
+        name: Cache-Control
+        value: "public, max-age=31536000, immutable"
+      - path: "*.png"
+        name: Cache-Control
+        value: "public, max-age=31536000, immutable"
+      - path: "*.jpg"
+        name: Cache-Control
+        value: "public, max-age=31536000, immutable"
+      - path: "*.jpeg"
+        name: Cache-Control
+        value: "public, max-age=31536000, immutable"
+      - path: "*.gif"
+        name: Cache-Control
+        value: "public, max-age=31536000, immutable"
+      - path: "*.ico"
+        name: Cache-Control
+        value: "public, max-age=31536000, immutable"
+      - path: "*.svg"
+        name: Cache-Control
+        value: "public, max-age=31536000, immutable"
+      - path: "*.woff"
+        name: Cache-Control
+        value: "public, max-age=31536000, immutable"
+      - path: "*.woff2"
+        name: Cache-Control
+        value: "public, max-age=31536000, immutable"
+      - path: "*.ttf"
+        name: Cache-Control
+        value: "public, max-age=31536000, immutable"
+      - path: "*.eot"
+        name: Cache-Control
+        value: "public, max-age=31536000, immutable"
+      - path: "*.mp3"
+        name: Cache-Control
+        value: "public, max-age=31536000, immutable"
+      - path: "*.mp4"
+        name: Cache-Control
+        value: "public, max-age=31536000, immutable"
+      - path: "*.webm"
+        name: Cache-Control
+        value: "public, max-age=31536000, immutable"
+
+databases:
+  - name: ai-music-redis
+    plan: starter
+    region: singapore

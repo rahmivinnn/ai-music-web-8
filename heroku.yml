@@ -1,0 +1,36 @@
+build:
+  docker:
+    web: Dockerfile
+  config:
+    NODE_ENV: production
+
+run:
+  web: caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+
+formation:
+  web:
+    quantity: 1
+    size: basic
+
+addons:
+  - plan: heroku-redis:mini
+    as: REDIS
+
+env:
+  NODE_ENV: production
+  PORT: $PORT
+
+release:
+  image: web
+  command:
+    - echo "Release phase completed"
+
+healthchecks:
+  web:
+    path: /
+    method: GET
+    timeout: 30s
+    interval: 30s
+    retries: 3
+
+stack: container

@@ -11,7 +11,8 @@ import {
   X,
   Zap,
   Music,
-  Crown
+  Crown,
+  Radio
 } from 'lucide-react';
 import { useStore } from '../store/useStore';
 import PrismLogo from './PrismLogo';
@@ -27,6 +28,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, onTabChange }) => {
   const menuItems = [
     { id: 'home', label: 'Home', icon: Home },
     { id: 'remix', label: 'Remix Studio', icon: Music },
+    { id: 'advanced-remix', label: 'Advanced EDM Remix', icon: Radio },
     { id: 'history', label: 'Remix History', icon: History },
     { id: 'library', label: 'My Library', icon: Library },
     { id: 'profile', label: 'Profile', icon: Crown },
