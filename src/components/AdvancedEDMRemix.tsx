@@ -426,11 +426,11 @@ export default function AdvancedEDMRemix() {
         
         // 5. Vocal compressor for consistency
         const vocalCompressor = ctx.createDynamicsCompressor();
-        vocalCompressor.threshold.value = -18;
-        vocalCompressor.knee.value = 8;
-        vocalCompressor.ratio.value = 4;
-        vocalCompressor.attack.value = 0.003;
-        vocalCompressor.release.value = 0.1;
+        vocalCompressor.threshold.setValueAtTime(-18, 0);
+        vocalCompressor.knee.setValueAtTime(8, 0);
+        vocalCompressor.ratio.setValueAtTime(4, 0);
+        vocalCompressor.attack.setValueAtTime(0.003, 0);
+        vocalCompressor.release.setValueAtTime(0.1, 0);
         
         // 6. Vocal exciter (subtle harmonic enhancement)
         const vocalExciter = ctx.createWaveShaper();
@@ -577,11 +577,11 @@ export default function AdvancedEDMRemix() {
         
         // Vocal-only compressor for consistent level
         const vocalCompressor = vocalOnlyCtx.createDynamicsCompressor();
-        vocalCompressor.threshold.value = -24;
-        vocalCompressor.knee.value = 6;
-        vocalCompressor.ratio.value = 3;
-        vocalCompressor.attack.value = 0.003;
-        vocalCompressor.release.value = 0.25;
+        vocalCompressor.threshold.setValueAtTime(-24, 0);
+        vocalCompressor.knee.setValueAtTime(6, 0);
+        vocalCompressor.ratio.setValueAtTime(3, 0);
+        vocalCompressor.attack.setValueAtTime(0.003, 0);
+        vocalCompressor.release.setValueAtTime(0.25, 0);
         
         vocalsOnlySource.connect(vocalOnlyEQ1);
         vocalOnlyEQ1.connect(vocalOnlyEQ2);
@@ -738,12 +738,12 @@ export default function AdvancedEDMRemix() {
       
       // Add subtle compression to glue everything together with vocal awareness
       const glueCompressor = ctx.createDynamicsCompressor();
-      glueCompressor.threshold.value = vocalBlendMode === 'natural' ? -10 : 
-                                      vocalBlendMode === 'adaptive' ? -12 : -15;
-      glueCompressor.knee.value = 6;
-      glueCompressor.ratio.value = vocalBlendMode === 'enhanced' ? 4 : 3;
-      glueCompressor.attack.value = 0.01;
-      glueCompressor.release.value = vocalBlendMode === 'natural' ? 0.15 : 0.1;
+      glueCompressor.threshold.setValueAtTime(vocalBlendMode === 'natural' ? -10 : 
+                                      vocalBlendMode === 'adaptive' ? -12 : -15, 0);
+      glueCompressor.knee.setValueAtTime(6, 0);
+      glueCompressor.ratio.setValueAtTime(vocalBlendMode === 'enhanced' ? 4 : 3, 0);
+      glueCompressor.attack.setValueAtTime(0.01, 0);
+      glueCompressor.release.setValueAtTime(vocalBlendMode === 'natural' ? 0.15 : 0.1, 0);
       masterGain.connect(glueCompressor);
       glueCompressor.connect(limiter);
       
