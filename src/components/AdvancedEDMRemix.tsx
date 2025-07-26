@@ -576,18 +576,18 @@ export default function AdvancedEDMRemix() {
         vocalOnlyEQ3.gain.value = 1;
         
         // Vocal-only compressor for consistent level
-        const vocalCompressor = vocalOnlyCtx.createDynamicsCompressor();
-        vocalCompressor.threshold.setValueAtTime(-24, 0);
-        vocalCompressor.knee.setValueAtTime(6, 0);
-        vocalCompressor.ratio.setValueAtTime(3, 0);
-        vocalCompressor.attack.setValueAtTime(0.003, 0);
-        vocalCompressor.release.setValueAtTime(0.25, 0);
+        const vocalOnlyCompressor = vocalOnlyCtx.createDynamicsCompressor();
+        vocalOnlyCompressor.threshold.setValueAtTime(-24, 0);
+        vocalOnlyCompressor.knee.setValueAtTime(6, 0);
+        vocalOnlyCompressor.ratio.setValueAtTime(3, 0);
+        vocalOnlyCompressor.attack.setValueAtTime(0.003, 0);
+        vocalOnlyCompressor.release.setValueAtTime(0.25, 0);
         
         vocalsOnlySource.connect(vocalOnlyEQ1);
         vocalOnlyEQ1.connect(vocalOnlyEQ2);
         vocalOnlyEQ2.connect(vocalOnlyEQ3);
-        vocalOnlyEQ3.connect(vocalCompressor);
-        vocalCompressor.connect(vocalsOnlyGain);
+        vocalOnlyEQ3.connect(vocalOnlyCompressor);
+        vocalOnlyCompressor.connect(vocalsOnlyGain);
         vocalsOnlyGain.connect(vocalMasterGain);
         vocalMasterGain.connect(vocalLimiter);
         vocalLimiter.connect(vocalOnlyCtx.destination);
