@@ -242,16 +242,24 @@ const RemixStudio: React.FC = () => {
     const userBpm = detectedBpm || 120;
     
     try {
-      // Initialize premium audio processor
-      const audioCtx = new (window.OfflineAudioContext || (window as any).webkitOfflineAudioContext)(2, 44100 * 180, 44100);
+      // Decode user audio first to get actual duration
+      const userArrayBuffer = await uploadedFile.arrayBuffer();
+      const tempAudioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const userBuffer = await tempAudioCtx.decodeAudioData(userArrayBuffer.slice(0));
+      const actualDuration = userBuffer.duration;
+      tempAudioCtx.close();
+      
+      // Initialize premium audio processor with actual duration + buffer
+      const bufferTime = 10; // Add 10 seconds buffer for effects
+      const totalDuration = Math.ceil(actualDuration) + bufferTime;
+      const audioCtx = new (window.OfflineAudioContext || (window as any).webkitOfflineAudioContext)(2, 44100 * totalDuration, 44100);
       const premiumProcessor = new PremiumAudioProcessor(audioCtx);
       
       // Update progress
       setProgress(20);
       
-      // Decode user audio
-      const userArrayBuffer = await uploadedFile.arrayBuffer();
-      const userBuffer = await audioCtx.decodeAudioData(userArrayBuffer.slice(0));
+      // Decode user audio again for offline context
+      const userBufferOffline = await audioCtx.decodeAudioData(userArrayBuffer.slice(0));
       const genre = genreStyle || 'EDM';
       
       setProgress(40);
@@ -281,11 +289,11 @@ const RemixStudio: React.FC = () => {
       
       setProgress(60);
       
-      const duration = userBuffer.duration; // Use full duration of the track
+      const duration = userBufferOffline.duration; // Use full duration of the track
       
       // Create main audio source with premium processing
       const userSource = audioCtx.createBufferSource();
-      userSource.buffer = userBuffer;
+      userSource.buffer = userBufferOffline;
       
       // Main gain with smooth fade in/out
       const userGain = audioCtx.createGain();
@@ -307,34 +315,55 @@ const RemixStudio: React.FC = () => {
       
       setProgress(80);
       
-      // Layer real EDM effects with proper timing
+      // Layer real EDM effects with proper timing - ensure full coverage
       const beatInterval = 60 / userBpm;
       let lastEffectTime = -999;
       // Set effectInterval to every 2 beats for more frequent effects
       const effectInterval = beatInterval * 2;
-      for (let time = 0; time < duration; time += effectInterval) {
+      
+      // Ensure effects cover the entire duration + some buffer
+      const effectEndTime = duration + 5; // Add 5 seconds buffer for effects
+      
+      for (let time = 0; time < effectEndTime; time += effectInterval) {
         // Allow overlapping effects for continuous EDM feel
         // Only skip if effects would start at exactly the same time
         if (Math.abs(time - lastEffectTime) < 0.1) continue;
+        
         const effectBuffer = effectBuffers[Math.floor(Math.random() * effectBuffers.length)];
         const effectSource = audioCtx.createBufferSource();
         effectSource.buffer = effectBuffer;
+        
         // Increase volume for better EDM presence
         const effectGain = audioCtx.createGain();
         effectGain.gain.value = 0.15; // Increased from 0.04 to 0.15
+        
         // Gentle low-pass filter
         const lowpass = audioCtx.createBiquadFilter();
         lowpass.type = 'lowpass';
         lowpass.frequency.value = 8000;
+        
         // Connect: effectSource -> effectGain -> lowpass -> destination
         effectSource.connect(effectGain);
         effectGain.connect(lowpass);
         lowpass.connect(audioCtx.destination);
-        // Smart ducking for real EDM
-        userGain.gain.setValueAtTime(0.85, time);
-        userGain.gain.linearRampToValueAtTime(0.65, time + 0.05);
-        userGain.gain.linearRampToValueAtTime(0.85, time + 1.0);
-        effectSource.start(time);
+        
+        // Smart ducking for real EDM - only if within main audio duration
+        if (time < duration) {
+          userGain.gain.setValueAtTime(0.85, time);
+          userGain.gain.linearRampToValueAtTime(0.65, time + 0.05);
+          userGain.gain.linearRampToValueAtTime(0.85, time + 1.0);
+        }
+        
+        // Ensure effect doesn't exceed total context duration
+        const effectDuration = Math.min(effectBuffer.duration, totalDuration - time);
+        if (effectDuration > 0) {
+          effectSource.start(time);
+          // Stop effect if it would exceed context duration
+          if (time + effectBuffer.duration > totalDuration) {
+            effectSource.stop(totalDuration);
+          }
+        }
+        
         lastEffectTime = time;
       }
       

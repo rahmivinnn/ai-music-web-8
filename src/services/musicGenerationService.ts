@@ -19,10 +19,10 @@ interface StatusResponse {
 }
 
 class MusicGenerationService {
-  private baseUrl = 'https://besuno-music-api.fly.dev';
+  private baseUrl = 'https://ai-musicweb-july.vercel.app';
   private fallbackUrls = [
-    'https://besuno-music-api.fly.dev',
-    'https://music-api-backup.fly.dev'
+    'https://ai-musicweb-july.vercel.app',
+    'https://besuno-music-api.fly.dev'
   ];
   private timeout = 30000; // 30 seconds timeout
 
